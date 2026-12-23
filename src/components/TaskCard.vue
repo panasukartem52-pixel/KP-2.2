@@ -1,4 +1,3 @@
-
 <script setup>
 import { computed } from 'vue'
 import StatusBadge from './StatusBadge.vue'
@@ -9,6 +8,12 @@ const props = defineProps({
     type: Object,
     required: true
   },
+
+  projectTitle: {
+    type: String,
+    default: 'Загальні'
+  },
+
   editable: {
     type: Boolean,
     default: false
@@ -23,8 +28,17 @@ const emit = defineEmits([
   'delete'
 ])
 
-const statusSequence = ['todo', 'progress', 'done']
-const prioritySequence = ['low', 'medium', 'high']
+const statusSequence = [
+  'todo',
+  'progress',
+  'done'
+]
+
+const prioritySequence = [
+  'low',
+  'medium',
+  'high'
+]
 
 const categoryLabels = {
   study: 'Навчання',
@@ -36,16 +50,24 @@ const categoryLabel = computed(() =>
   categoryLabels[props.task.category] || 'Навчання'
 )
 
-const statusActionText = computed(() => ({
-  todo: 'Взяти в роботу',
-  progress: 'Завершити',
-  done: 'Повернути в план'
-})[props.task.status] || 'Змінити статус')
+const statusActionText = computed(() => {
+  const labels = {
+    todo: 'Взяти в роботу',
+    progress: 'Завершити',
+    done: 'Повернути в план'
+  }
+
+  return labels[props.task.status] || 'Змінити статус'
+})
 
 const formattedDate = computed(() => {
-  if (!props.task.dueDate) return 'Без терміну'
+  if (!props.task.dueDate) {
+    return 'Без терміну'
+  }
 
-  const date = new Date(`${props.task.dueDate}T12:00:00`)
+  const date = new Date(
+    `${props.task.dueDate}T12:00:00`
+  )
 
   if (Number.isNaN(date.getTime())) {
     return 'Дата не визначена'
@@ -59,20 +81,28 @@ const formattedDate = computed(() => {
 })
 
 function changeStatus() {
-  const index = statusSequence.indexOf(props.task.status)
+  const index = statusSequence.indexOf(
+    props.task.status
+  )
 
   emit('status-change', {
     id: props.task.id,
-    status: statusSequence[(index + 1) % statusSequence.length]
+    status: statusSequence[
+      (index + 1) % statusSequence.length
+    ]
   })
 }
 
 function changePriority() {
-  const index = prioritySequence.indexOf(props.task.priority)
+  const index = prioritySequence.indexOf(
+    props.task.priority
+  )
 
   emit('priority-change', {
     id: props.task.id,
-    priority: prioritySequence[(index + 1) % prioritySequence.length]
+    priority: prioritySequence[
+      (index + 1) % prioritySequence.length
+    ]
   })
 }
 
@@ -119,6 +149,11 @@ function requestDelete() {
         <div class="tf3-meta-date">
           Термін: {{ formattedDate }}
         </div>
+      </div>
+
+      <div class="tf6-project-name">
+        <span>Проєкт:</span>
+        <strong>{{ projectTitle }}</strong>
       </div>
 
       <div class="tf4-card-category">
@@ -174,32 +209,46 @@ function requestDelete() {
 </template>
 
 <style scoped>
-.tf4-card-category {
+.tf4-card-category,
+.tf6-project-name {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 9px;
-  margin-top: 14px;
-  color: #aabbd0;
-  font-size: 12px;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #b7c9df;
 }
 
 .tf4-card-category strong {
-  padding: 5px 11px;
-  border-radius: 20px;
-  background: #174e68;
-  color: #8bdff7;
-  font-size: 11px;
-  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #125d83;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.tf6-project-name strong {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #234568;
+  color: #79dcff;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .tf5-danger {
-  border-color: #b85d6a;
-  background: #462632;
-  color: #ffb6be;
+  background: #542937;
+  border-color: #a64c60;
+  color: #ffb5c3;
 }
 
 .tf5-danger:hover {
-  background: #693444;
+  background: #773244;
+}
+
+.tf3-card-title,
+.tf3-card-description {
+  overflow-wrap: anywhere;
 }
 </style>

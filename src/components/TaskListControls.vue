@@ -1,23 +1,41 @@
-
 <script setup>
 defineProps({
+  projects: {
+    type: Array,
+    required: true
+  },
+
   search: {
     type: String,
     default: ''
   },
+
   status: {
     type: String,
     default: 'all'
   },
+
   priority: {
     type: String,
     default: 'all'
   },
+
+  project: {
+    type: String,
+    default: 'all'
+  },
+
   sort: {
     type: String,
     default: 'newest'
   },
+
   onlyIncomplete: {
+    type: Boolean,
+    default: false
+  },
+
+  onlyWithoutDate: {
     type: Boolean,
     default: false
   }
@@ -27,8 +45,10 @@ const emit = defineEmits([
   'update:search',
   'update:status',
   'update:priority',
+  'update:project',
   'update:sort',
   'update:onlyIncomplete',
+  'update:onlyWithoutDate',
   'reset'
 ])
 </script>
@@ -47,7 +67,7 @@ const emit = defineEmits([
         <input
           type="search"
           :value="search"
-          placeholder="Наприклад: інтерфейс"
+          placeholder="Введіть назву або опис завдання"
           @input="emit('update:search', $event.target.value)"
         />
       </label>
@@ -81,23 +101,51 @@ const emit = defineEmits([
       </label>
 
       <label>
+        Проєкт
+
+        <select
+          :value="project"
+          @change="emit('update:project', $event.target.value)"
+        >
+          <option value="all">Усі проєкти</option>
+
+          <option
+            v-for="item in projects"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.title }}
+          </option>
+        </select>
+      </label>
+
+      <label>
         Сортування
 
         <select
           :value="sort"
           @change="emit('update:sort', $event.target.value)"
         >
-          <option value="newest">Спочатку нові</option>
-          <option value="title">За назвою (А–Я)</option>
+          <option value="newest">
+            Спочатку нові
+          </option>
+
+          <option value="title">
+            За назвою (А–Я)
+          </option>
+
           <option value="priority">
             За пріоритетом (високий перший)
           </option>
-          <option value="dueDate">
-            За терміном (найближчий перший)
-          </option>
+
           <option value="status">
             За статусом
           </option>
+
+          <option value="dueDate">
+            За терміном (найближчий перший)
+          </option>
+
           <option value="dueDateDesc">
             За терміном (найпізніший перший)
           </option>
@@ -116,6 +164,18 @@ const emit = defineEmits([
         {{ onlyIncomplete
           ? '✓ Тільки невиконані'
           : 'Тільки невиконані' }}
+      </button>
+
+      <button
+        type="button"
+        class="tf5-btn"
+        :class="{ 'tf5-btn--active': onlyWithoutDate }"
+        :aria-pressed="onlyWithoutDate"
+        @click="emit('update:onlyWithoutDate', !onlyWithoutDate)"
+      >
+        {{ onlyWithoutDate
+          ? '✓ Лише без терміну'
+          : 'Лише без терміну' }}
       </button>
 
       <button
@@ -155,5 +215,15 @@ const emit = defineEmits([
 .tf5-reset {
   width: 100%;
   margin-top: 12px;
+}
+
+@media (max-width: 680px) {
+  .tf5-extra-actions {
+    flex-direction: column;
+  }
+
+  .tf5-extra-actions button {
+    width: 100%;
+  }
 }
 </style>

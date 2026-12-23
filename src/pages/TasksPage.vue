@@ -1,29 +1,39 @@
-
 <script setup>
 import { computed, nextTick, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+
 import AppTabbar from '../components/AppTabbar.vue'
 import TaskCard from '../components/TaskCard.vue'
 import TaskForm from '../components/TaskForm.vue'
 import TaskListControls from '../components/TaskListControls.vue'
 
-import {
-  taskState,
-  addTask,
-  updateTask,
-  deleteTask,
-  setTaskStatus,
-  setTaskPriority
-} from '../store/tasks'
+import { useTasksStore } from '../store/tasks.js'
+import { useProjectsStore } from '../store/projects.js'
 
 import '../css/task-components.css'
 import '../css/task-form.css'
 import '../css/task-list.css'
 
-const searchText = ref('')
-const selectedStatus = ref('all')
-const selectedPriority = ref('all')
-const sortOrder = ref('newest')
-const onlyIncomplete = ref(false)
+const taskStore = useTasksStore()
+const projectStore = useProjectsStore()
+
+const {
+  tasks,
+  visibleTasks,
+  searchText,
+  selectedStatus,
+  selectedPriority,
+  selectedProject,
+  sortOrder,
+  onlyIncomplete,
+  onlyWithoutDate,
+  visibleCompletedPercent
+} = storeToRefs(taskStore)
+
+const {
+  projects,
+  projectStats
+} = storeToRefs(projectStore)
 
 const selectedTask = ref(null)
 const formVisible = ref(false)
@@ -31,138 +41,64 @@ const editingId = ref(null)
 const formAnchor = ref(null)
 const feedback = ref('')
 
+const newProjectTitle = ref('')
+const projectError = ref('')
+
 const editingTask = computed(() =>
-  taskState.tasks.find(
+  tasks.value.find(
     (task) => task.id === editingId.value
   ) ?? null
 )
 
-const visibleTasks = computed(() => {
-  const search = searchText.value
-    .trim()
-    .toLocaleLowerCase('uk-UA')
-
-  const priorityWeight = {
-    high: 3,
-    medium: 2,
-    low: 1
-  }
-
-  const statusWeight = {
-    progress: 0,
-    todo: 1,
-    done: 2
-  }
-
-  const result = taskState.tasks.filter((task) => {
-    const text = `${task.title} ${task.description ?? ''}`
-      .toLocaleLowerCase('uk-UA')
-
-    const matchesSearch =
-      !search || text.includes(search)
-
-    const matchesStatus =
-      selectedStatus.value === 'all' ||
-      task.status === selectedStatus.value
-
-    const matchesPriority =
-      selectedPriority.value === 'all' ||
-      task.priority === selectedPriority.value
-
-    const matchesIncomplete =
-      !onlyIncomplete.value ||
-      task.status !== 'done'
-
-    return (
-      matchesSearch &&
-      matchesStatus &&
-      matchesPriority &&
-      matchesIncomplete
-    )
-  })
-
-  return result.sort((a, b) => {
-    if (sortOrder.value === 'title') {
-      return (
-        a.title.localeCompare(b.title, 'uk-UA') ||
-        a.id - b.id
-      )
-    }
-
-    if (sortOrder.value === 'priority') {
-      return (
-        priorityWeight[b.priority] -
-        priorityWeight[a.priority] ||
-        b.id - a.id
-      )
-    }
-
-    if (sortOrder.value === 'status') {
-      return (
-        statusWeight[a.status] -
-        statusWeight[b.status] ||
-        b.id - a.id
-      )
-    }
-
-    if (sortOrder.value === 'dueDate') {
-      const first = a.dueDate || '9999-12-31'
-      const second = b.dueDate || '9999-12-31'
-
-      return (
-        first.localeCompare(second) ||
-        b.id - a.id
-      )
-    }
-
-    if (sortOrder.value === 'dueDateDesc') {
-      if (!a.dueDate && !b.dueDate) {
-        return b.id - a.id
-      }
-
-      if (!a.dueDate) return 1
-      if (!b.dueDate) return -1
-
-      return (
-        b.dueDate.localeCompare(a.dueDate) ||
-        b.id - a.id
-      )
-    }
-
-    return b.id - a.id
-  })
-})
-
-const visibleCompletedCount = computed(() =>
-  visibleTasks.value.filter(
-    (task) => task.status === 'done'
-  ).length
+const currentProject = computed(() =>
+  projectStats.value.find(
+    (project) => project.id === selectedProject.value
+  )
 )
 
-const visibleCompletedPercent = computed(() => {
-  const total = visibleTasks.value.length
-
-  if (total === 0) return 0
-
-  return Math.round(
-    (visibleCompletedCount.value / total) * 100
+function createProject() {
+  const project = projectStore.addProject(
+    newProjectTitle.value
   )
-})
 
-function resetFilters() {
-  searchText.value = ''
-  selectedStatus.value = 'all'
-  selectedPriority.value = 'all'
-  sortOrder.value = 'newest'
-  onlyIncomplete.value = false
+  if (!project) {
+    projectError.value =
+      'Введіть унікальну назву проєкту від 3 до 40 символів.'
+    return
+  }
+
+  newProjectTitle.value = ''
+  projectError.value = ''
+
+  taskStore.resetFilters()
+
+  selectedProject.value = project.id
+
+  feedback.value =
+    `Проєкт «${project.title}» успішно створено.`
 }
 
-function handleStatusChange(payload) {
-  setTaskStatus(payload)
+function selectProject(id) {
+  selectedProject.value =
+    selectedProject.value === id ? 'all' : id
 }
 
-function handlePriorityChange(payload) {
-  setTaskPriority(payload)
+function startAll() {
+  const project = currentProject.value
+
+  if (!project || !project.taskCount) return
+
+  const confirmed = window.confirm(
+    `Перевести всі завдання проєкту «${project.title}» ` +
+    `у статус «У роботі», включно з виконаними?`
+  )
+
+  if (!confirmed) return
+
+  const changed = taskStore.startProject()
+
+  feedback.value =
+    `Змінено завдань: ${changed}.`
 }
 
 function handleTaskSelect(payload) {
@@ -187,7 +123,7 @@ async function startCreate() {
 }
 
 async function startEdit(id) {
-  const task = taskState.tasks.find(
+  const task = tasks.value.find(
     (item) => item.id === Number(id)
   )
 
@@ -209,8 +145,11 @@ function saveTask(data) {
   const isEditing = editingId.value !== null
 
   const saved = isEditing
-    ? updateTask({ ...data, id: editingId.value })
-    : addTask(data)
+    ? taskStore.updateTask({
+        ...data,
+        id: editingId.value
+      })
+    : taskStore.addTask(data)
 
   if (!saved) {
     feedback.value =
@@ -230,11 +169,16 @@ function saveTask(data) {
   }
 
   cancelForm()
-  resetFilters()
+
+  taskStore.resetFilters()
+
+  if (saved.projectId !== 'general') {
+    selectedProject.value = saved.projectId
+  }
 }
 
 function handleDelete(id) {
-  const task = taskState.tasks.find(
+  const task = tasks.value.find(
     (item) => item.id === Number(id)
   )
 
@@ -246,7 +190,7 @@ function handleDelete(id) {
 
   if (!confirmed) return
 
-  const deleted = deleteTask(task.id)
+  const deleted = taskStore.deleteTask(task.id)
 
   if (!deleted) {
     feedback.value = 'Не вдалося видалити завдання.'
@@ -276,11 +220,11 @@ function handleDelete(id) {
           TASKFLOW / TASK MANAGER
         </div>
 
-        <h1>Керування завданнями</h1>
+        <h1>Завдання та проєкти</h1>
 
         <p>
-          Створюйте, редагуйте, знаходьте,
-          сортуйте та видаляйте завдання.
+          Створюйте проєкти, керуйте завданнями
+          та контролюйте виконання.
         </p>
 
         <button
@@ -289,6 +233,77 @@ function handleDelete(id) {
           @click="startCreate"
         >
           + Додати завдання
+        </button>
+      </section>
+
+      <section
+        class="tf5-panel tf6-project-panel"
+        aria-label="Проєкти"
+      >
+        <h2>Мої проєкти</h2>
+
+        <div class="tf6-list">
+          <button
+            v-for="project in projectStats"
+            :key="project.id"
+            type="button"
+            class="tf6-stat"
+            :aria-pressed="selectedProject === project.id"
+            @click="selectProject(project.id)"
+          >
+            <strong>
+              {{ project.title }}
+            </strong>
+
+            <span>
+              Виконано: {{ project.completed }}
+              з {{ project.taskCount }}
+            </span>
+
+            <b>{{ project.percent }}%</b>
+          </button>
+        </div>
+
+        <form
+          class="tf6-create"
+          @submit.prevent="createProject"
+        >
+          <label>
+            Назва нового проєкту
+
+            <input
+              v-model="newProjectTitle"
+              type="text"
+              maxlength="40"
+              placeholder="Наприклад, Лабораторні"
+              @input="projectError = ''"
+            />
+          </label>
+
+          <button
+            type="submit"
+            class="tf5-btn tf5-btn--primary"
+          >
+            Створити проєкт
+          </button>
+        </form>
+
+        <p
+          v-if="projectError"
+          class="tf5-error"
+          role="alert"
+        >
+          {{ projectError }}
+        </p>
+
+        <button
+          v-if="currentProject?.taskCount"
+          type="button"
+          class="tf5-btn tf6-bulk"
+          @click="startAll"
+        >
+          Взяти всі завдання проєкту
+          «{{ currentProject.title }}» у роботу
         </button>
       </section>
 
@@ -308,18 +323,23 @@ function handleDelete(id) {
         <TaskForm
           :key="editingId ?? 'new'"
           :task="editingTask"
+          :projects="projects"
+          :initial-project="currentProject?.id ?? 'general'"
           @save="saveTask"
           @cancel="cancelForm"
         />
       </section>
 
       <TaskListControls
+        :projects="projects"
         v-model:search="searchText"
         v-model:status="selectedStatus"
         v-model:priority="selectedPriority"
+        v-model:project="selectedProject"
         v-model:sort="sortOrder"
         v-model:onlyIncomplete="onlyIncomplete"
-        @reset="resetFilters"
+        v-model:onlyWithoutDate="onlyWithoutDate"
+        @reset="taskStore.resetFilters()"
       />
 
       <section class="tf3-section">
@@ -335,7 +355,7 @@ function handleDelete(id) {
           <div class="tf3-counter tf5-results">
             <span>
               Показано: {{ visibleTasks.length }}
-              із {{ taskState.tasks.length }}
+              із {{ tasks.length }}
             </span>
 
             <strong>
@@ -361,9 +381,10 @@ function handleDelete(id) {
             v-for="task in visibleTasks"
             :key="task.id"
             :task="task"
+            :project-title="projectStore.projectTitle(task.projectId)"
             :editable="true"
-            @status-change="handleStatusChange"
-            @priority-change="handlePriorityChange"
+            @status-change="taskStore.setTaskStatus"
+            @priority-change="taskStore.setTaskPriority"
             @task-select="handleTaskSelect"
             @edit="startEdit"
             @delete="handleDelete"
@@ -371,14 +392,12 @@ function handleDelete(id) {
         </div>
 
         <div
-          v-else-if="taskState.tasks.length === 0"
+          v-else-if="tasks.length === 0"
           class="tf5-empty"
         >
           <h3>Список завдань порожній</h3>
 
           <p>
-            Усі завдання видалено.
-            Зараз у TaskFlow немає жодного запису.
             Створіть нове завдання, щоб почати роботу.
           </p>
 
@@ -405,7 +424,7 @@ function handleDelete(id) {
           <button
             type="button"
             class="tf5-btn"
-            @click="resetFilters"
+            @click="taskStore.resetFilters()"
           >
             Показати всі завдання
           </button>
@@ -456,13 +475,13 @@ function handleDelete(id) {
 
 .tf5-empty h3 {
   margin: 0 0 12px;
-  color: #173a59;
+  color: #ffffff;
   font-size: 20px;
 }
 
 .tf5-empty p {
   margin: 0 0 14px;
-  color: #42617b;
+  color: #b7c9df;
   line-height: 1.6;
 }
 

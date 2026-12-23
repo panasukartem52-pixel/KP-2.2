@@ -1,64 +1,43 @@
-
 <script setup>
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+
 import AppTabbar from '../components/AppTabbar.vue'
 import TaskCard from '../components/TaskCard.vue'
-import {
-  taskState,
-  setTaskStatus,
-  setTaskPriority
-} from '../store/tasks'
+
+import { useTasksStore } from '../store/tasks.js'
+import { useProjectsStore } from '../store/projects.js'
+
 import '../css/task-components.css'
+import '../css/task-list.css'
 
-const selectedTask = ref(null)
+const taskStore = useTasksStore()
+const projectStore = useProjectsStore()
 
-const totalTasks = computed(() => taskState.tasks.length)
+const {
+  totalTasks,
+  completedTasks,
+  progressTasks,
+  plannedTasks,
+  completionPercent,
+  activeTasks
+} = storeToRefs(taskStore)
 
-const completedTasks = computed(() =>
-  taskState.tasks.filter(
-    (task) => task.status === 'done'
-  ).length
-)
+const {
+  projectStats,
+  projectCount
+} = storeToRefs(projectStore)
 
-const progressTasks = computed(() =>
-  taskState.tasks.filter(
-    (task) => task.status === 'progress'
-  ).length
-)
+const selectedId = ref(null)
 
-const plannedTasks = computed(() =>
-  taskState.tasks.filter(
-    (task) => task.status === 'todo'
-  ).length
-)
-
-const completionPercent = computed(() => {
-  if (totalTasks.value === 0) return 0
-
-  return Math.round(
-    (completedTasks.value / totalTasks.value) * 100
+const selectedTask = computed(() =>
+  taskStore.tasks.find(
+    (task) => task.id === selectedId.value
   )
-})
-
-const activeTasks = computed(() => {
-  const order = { high: 0, medium: 1, low: 2 }
-
-  return taskState.tasks
-    .filter((task) => task.status !== 'done')
-    .sort((a, b) => order[a.priority] - order[b.priority])
-    .slice(0, 3)
-})
-
-function handleStatusChange(payload) {
-  setTaskStatus(payload)
-}
-
-function handlePriorityChange(payload) {
-  setTaskPriority(payload)
-}
+)
 
 function handleTaskSelect(payload) {
-  selectedTask.value = payload
+  selectedId.value = payload.id
 }
 </script>
 
@@ -81,7 +60,9 @@ function handleTaskSelect(payload) {
         <h1>Панель керування</h1>
 
         <p>
-          Контролюйте виконання завдань та їхні пріоритети.
+          Контролюйте виконання завдань,
+          керуйте проєктами та відстежуйте
+          загальний прогрес.
         </p>
       </section>
 
@@ -90,6 +71,7 @@ function handleTaskSelect(payload) {
           <span class="tf3-stat-label">
             Усього завдань
           </span>
+
           <strong>{{ totalTasks }}</strong>
         </div>
 
@@ -97,6 +79,7 @@ function handleTaskSelect(payload) {
           <span class="tf3-stat-label">
             Заплановано
           </span>
+
           <strong>{{ plannedTasks }}</strong>
         </div>
 
@@ -104,6 +87,7 @@ function handleTaskSelect(payload) {
           <span class="tf3-stat-label">
             У роботі
           </span>
+
           <strong>{{ progressTasks }}</strong>
         </div>
 
@@ -111,6 +95,7 @@ function handleTaskSelect(payload) {
           <span class="tf3-stat-label">
             Виконано
           </span>
+
           <strong>{{ completedTasks }}</strong>
         </div>
       </section>
@@ -121,6 +106,7 @@ function handleTaskSelect(payload) {
             <div class="tf3-eyebrow">
               TASK PROGRESS
             </div>
+
             <h2>Прогрес виконання</h2>
           </div>
 
@@ -144,9 +130,51 @@ function handleTaskSelect(payload) {
         </div>
 
         <p>
-          Виконано {{ completedTasks }} із
-          {{ totalTasks }} завдань
+          Виконано {{ completedTasks }}
+          із {{ totalTasks }} завдань
         </p>
+      </section>
+
+      <section class="tf5-panel tf6-summary">
+        <div class="tf6-summary-heading">
+          <div>
+            <div class="tf3-eyebrow">
+              PROJECT OVERVIEW
+            </div>
+
+            <h2>Прогрес за проєктами</h2>
+          </div>
+
+          <span class="tf6-project-count">
+            Проєктів: {{ projectCount }}
+          </span>
+        </div>
+
+        <div class="tf6-list">
+          <div
+            v-for="project in projectStats"
+            :key="project.id"
+            class="tf6-stat"
+          >
+            <strong>
+              {{ project.title }}
+            </strong>
+
+            <span>
+              Невиконаних: {{ project.remaining }}
+              із {{ project.taskCount }}
+            </span>
+
+            <b>{{ project.percent }}%</b>
+
+            <div class="tf6-progress-track">
+              <div
+                class="tf6-progress-fill"
+                :style="{ width: project.percent + '%' }"
+              ></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="tf3-section">
@@ -155,10 +183,15 @@ function handleTaskSelect(payload) {
             <div class="tf3-eyebrow">
               PRIORITY TASKS
             </div>
+
             <h2>Актуальні завдання</h2>
           </div>
 
-          <f7-button href="/tasks/" outline small>
+          <f7-button
+            href="/tasks/"
+            outline
+            small
+          >
             Переглянути всі
           </f7-button>
         </div>
@@ -169,7 +202,10 @@ function handleTaskSelect(payload) {
           role="status"
         >
           Вибрано завдання №{{ selectedTask.id }}:
-          <strong>{{ selectedTask.title }}</strong>
+
+          <strong>
+            {{ selectedTask.title }}
+          </strong>
         </div>
 
         <div
@@ -180,14 +216,17 @@ function handleTaskSelect(payload) {
             v-for="task in activeTasks"
             :key="task.id"
             :task="task"
-            @status-change="handleStatusChange"
-            @priority-change="handlePriorityChange"
+            :project-title="projectStore.projectTitle(task.projectId)"
+            @status-change="taskStore.setTaskStatus"
+            @priority-change="taskStore.setTaskPriority"
             @task-select="handleTaskSelect"
           />
         </div>
 
         <div v-else class="tf3-empty">
-          Наразі всі завдання виконані.
+          {{ totalTasks === 0
+            ? 'Наразі немає завдань.'
+            : 'Усі завдання виконані!' }}
         </div>
       </section>
     </div>
@@ -210,6 +249,7 @@ function handleTaskSelect(payload) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .tf3-progress-heading h2 {
@@ -233,7 +273,11 @@ function handleTaskSelect(payload) {
 
 .tf3-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #1688b6, #58c7ef);
+  background: linear-gradient(
+    90deg,
+    #1688b6,
+    #58c7ef
+  );
   border-radius: 20px;
   transition: width 0.3s ease;
 }
@@ -251,5 +295,66 @@ function handleTaskSelect(payload) {
   border: 1px solid #35b4e5;
   border-radius: 10px;
   color: #edf4ff;
+  overflow-wrap: anywhere;
+}
+
+.tf6-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.tf6-summary-heading h2 {
+  margin: 6px 0 0;
+  color: #ffffff;
+  font-size: 21px;
+}
+
+.tf6-project-count {
+  padding: 8px 14px;
+  border: 1px solid #395a7c;
+  border-radius: 10px;
+  background: #192d46;
+  color: #59d2ff;
+  font-weight: 600;
+}
+
+.tf6-progress-track {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 7px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: #253c60;
+  overflow: hidden;
+}
+
+.tf6-progress-fill {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    #1688b6,
+    #58c7ef
+  );
+  border-radius: 12px;
+  transition: width 0.3s ease;
+}
+
+@media (max-width: 680px) {
+  .tf3-progress-panel {
+    padding: 16px;
+  }
+
+  .tf3-progress-heading h2,
+  .tf6-summary-heading h2 {
+    font-size: 18px;
+  }
+
+  .tf3-progress-percent {
+    font-size: 25px;
+  }
 }
 </style>
