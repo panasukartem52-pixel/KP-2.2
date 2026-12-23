@@ -10,7 +10,10 @@ import TaskListControls from '../components/TaskListControls.vue'
 import { useTasksStore } from '../store/tasks.js'
 import { useProjectsStore } from '../store/projects.js'
 
+import { persistenceState, retrySave } from '../services/persistence.js'
+
 import '../css/task-components.css'
+import '../css/persistence.css'
 import '../css/task-form.css'
 import '../css/task-list.css'
 
@@ -233,6 +236,47 @@ function handleDelete(id) {
           @click="startCreate"
         >
           + Додати завдання
+        </button>
+      </section>
+
+      <section
+        class="tf7-persistence"
+        :class="'tf7-persistence--' + persistenceState.status"
+        role="status"
+        aria-live="polite"
+      >
+        <strong>Локальне збереження</strong>
+
+        <span v-if="persistenceState.status === 'loading'">
+          Завантаження…
+        </span>
+
+        <span v-else-if="persistenceState.status === 'saving'">
+          Збереження…
+        </span>
+
+        <span v-else-if="persistenceState.status === 'saved'">
+          Усі зміни збережено
+
+          <time
+            v-if="persistenceState.lastSavedAt"
+            :datetime="persistenceState.lastSavedAt"
+          >
+            {{ new Date(persistenceState.lastSavedAt).toLocaleString('uk-UA') }}
+          </time>
+        </span>
+
+        <span v-else>
+          {{ persistenceState.error }}
+        </span>
+
+        <button
+          v-if="persistenceState.canRetry"
+          type="button"
+          class="tf5-btn tf5-btn--primary"
+          @click="retrySave"
+        >
+          Повторити збереження
         </button>
       </section>
 

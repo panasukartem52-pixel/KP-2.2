@@ -1,0 +1,85 @@
+.tf7-persistence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 18px 0;
+  padding: 13px 16px;
+  border: 1px solid #385a7a;
+  border-radius: 12px;
+  background: #142a42;
+  color: #e4f2ff;
+  font-size: 14px;
+}
+
+.tf7-persistence strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tf7-persistence span {
+  flex: 1 1 240px;
+}
+
+.tf7-persistence--saved {
+  border-color: #327c78;
+  background: #123b38;
+  color: #a7f3d0;
+}
+
+.tf7-persistence--saving {
+  border-color: #b49346;
+  background: #44351d;
+  color: #fde68a;
+}
+
+.tf7-persistence--loading {
+  border-color: #557391;
+  background: #142a42;
+  color: #bfdbfe;
+}
+
+.tf7-persistence--error {
+  border-color: #bb5c68;
+  background: #482938;
+  color: #fecaca;
+}
+
+.tf7-persistence time {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+  color: #93dfda;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.tf7-persistence button {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.tf7-persistence button:hover {
+  background-color: #168aad;
+}
+
+@media (max-width: 680px) {
+  .tf7-persistence {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .tf7-persistence span {
+    flex-basis: auto;
+  }
+
+  .tf7-persistence time {
+    display: block;
+    margin: 4px 0 0;
+  }
+
+  .tf7-persistence button {
+    width: 100%;
+  }
+}
