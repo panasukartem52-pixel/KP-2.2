@@ -11,6 +11,7 @@ import { useTasksStore } from '../store/tasks.js'
 import { useProjectsStore } from '../store/projects.js'
 
 import { persistenceState, retrySave } from '../services/persistence.js'
+import { getTasks } from '../services/api.js'
 
 import '../css/task-components.css'
 import '../css/persistence.css'
@@ -46,6 +47,45 @@ const feedback = ref('')
 
 const newProjectTitle = ref('')
 const projectError = ref('')
+
+const serverTasks = ref([])
+const apiLoading = ref(false)
+const apiError = ref('')
+const apiSuccess = ref(false)
+
+const statusLabels = {
+  todo: 'Заплановано',
+  progress: 'У роботі',
+  done: 'Виконано'
+}
+
+const priorityLabels = {
+  low: 'Низький',
+  medium: 'Середній',
+  high: 'Високий'
+}
+
+async function loadServerTasks() {
+  apiLoading.value = true
+  apiError.value = ''
+  apiSuccess.value = false
+
+  try {
+    const data = await getTasks()
+
+    if (!Array.isArray(data)) {
+      throw new Error('Сервер повернув некоректні дані.')
+    }
+
+    serverTasks.value = data
+    apiSuccess.value = true
+  } catch (error) {
+    apiError.value =
+      error.message || 'Не вдалося підключитися до сервера.'
+  } finally {
+    apiLoading.value = false
+  }
+}
 
 const editingTask = computed(() =>
   tasks.value.find(
@@ -239,6 +279,132 @@ function handleDelete(id) {
         </button>
       </section>
 
+      <section class="tf8-api-panel">
+        <div class="tf3-eyebrow">
+          TASKFLOW / REST API
+        </div>
+
+        <h2>Завдання із сервера</h2>
+
+        <p class="tf8-description">
+          Отримання даних із серверної частини
+          TaskFlow через REST API.
+        </p>
+
+        <div class="tf8-api-info">
+          <span>Cloudflare Workers</span>
+
+          <span
+            v-if="apiSuccess"
+            class="tf8-connected"
+          >
+            Підключено
+          </span>
+
+          <span
+            v-else-if="apiLoading"
+            class="tf8-waiting"
+          >
+            Підключення...
+          </span>
+
+          <span
+            v-else-if="apiError"
+            class="tf8-disconnected"
+          >
+            Помилка
+          </span>
+
+          <span
+            v-else
+            class="tf8-waiting"
+          >
+            Очікування запиту
+          </span>
+        </div>
+
+        <button
+          type="button"
+          class="tf8-api-button"
+          :disabled="apiLoading"
+          @click="loadServerTasks"
+        >
+          {{
+            apiLoading
+              ? 'Завантаження...'
+              : 'Отримати завдання з API'
+          }}
+        </button>
+
+        <div
+          v-if="apiError"
+          class="tf8-api-error"
+          role="alert"
+        >
+          Не вдалося отримати дані:
+          {{ apiError }}
+        </div>
+
+        <div
+          v-if="apiSuccess"
+          class="tf8-api-success"
+          role="status"
+        >
+          Дані успішно отримано.
+          Завдань: {{ serverTasks.length }}
+        </div>
+
+        <div
+          v-if="apiSuccess && !serverTasks.length"
+          class="tf8-description"
+        >
+          На сервері немає завдань.
+        </div>
+
+        <div
+          v-if="serverTasks.length"
+          class="tf8-server-list"
+        >
+          <article
+            v-for="task in serverTasks"
+            :key="task.id"
+            class="tf8-server-task"
+          >
+            <div class="tf8-task-header">
+              <h3>{{ task.title }}</h3>
+
+              <span class="tf8-server-badge">
+                REST API
+              </span>
+            </div>
+
+            <p>
+              {{ task.description || 'Без опису' }}
+            </p>
+
+            <div class="tf8-task-details">
+              <span>
+                Статус:
+                <strong>
+                  {{ statusLabels[task.status] || task.status }}
+                </strong>
+              </span>
+
+              <span>
+                Пріоритет:
+                <strong>
+                  {{ priorityLabels[task.priority] || task.priority }}
+                </strong>
+              </span>
+            </div>
+
+            <div class="tf8-task-id">
+              ID: {{ task.id }}
+            </div>
+          </article>
+        </div>
+      </section>
+
       <section
         class="tf7-persistence"
         :class="'tf7-persistence--' + persistenceState.status"
@@ -262,7 +428,11 @@ function handleDelete(id) {
             v-if="persistenceState.lastSavedAt"
             :datetime="persistenceState.lastSavedAt"
           >
-            {{ new Date(persistenceState.lastSavedAt).toLocaleString('uk-UA') }}
+            {{
+              new Date(
+                persistenceState.lastSavedAt
+              ).toLocaleString('uk-UA')
+            }}
           </time>
         </span>
 
@@ -531,5 +701,167 @@ function handleDelete(id) {
 
 .tf5-empty .tf5-btn {
   margin-top: 12px;
+}
+
+.tf8-api-panel {
+  margin: 16px 0;
+  padding: 18px;
+  background: linear-gradient(
+    145deg,
+    #142338,
+    #101b2d
+  );
+  border: 1px solid #294765;
+  border-radius: 16px;
+  color: #edf4ff;
+}
+
+.tf8-api-panel h2 {
+  margin: 10px 0;
+  font-size: 21px;
+  color: #ffffff;
+}
+
+.tf8-description {
+  margin: 10px 0 16px;
+  color: #b7c9df;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tf8-api-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: #0d1929;
+  border: 1px solid #294765;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.tf8-connected {
+  color: #55e6a5;
+  font-weight: 700;
+}
+
+.tf8-waiting {
+  color: #e9c46a;
+  font-weight: 600;
+}
+
+.tf8-disconnected {
+  color: #ff8a8a;
+  font-weight: 700;
+}
+
+.tf8-api-button {
+  display: block;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #2585a7;
+  border-radius: 10px;
+  background: #126889;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tf8-api-button:hover {
+  background: #197da1;
+}
+
+.tf8-api-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.tf8-api-success {
+  margin-top: 14px;
+  padding: 12px;
+  background: #123c32;
+  border: 1px solid #258d68;
+  border-radius: 10px;
+  color: #82efbd;
+  font-size: 13px;
+}
+
+.tf8-api-error {
+  margin-top: 14px;
+  padding: 12px;
+  background: #49232e;
+  border: 1px solid #b94a59;
+  border-radius: 10px;
+  color: #ffb3bb;
+  font-size: 13px;
+}
+
+.tf8-server-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.tf8-server-task {
+  padding: 16px;
+  background: #192d46;
+  border: 1px solid #395a7c;
+  border-radius: 14px;
+  color: #edf4ff;
+}
+
+.tf8-task-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tf8-server-task h3 {
+  margin: 0;
+  color: #59d2ff;
+  font-size: 16px;
+}
+
+.tf8-server-task p {
+  margin: 12px 0;
+  color: #b7c9df;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.tf8-server-badge {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #164e63;
+  color: #9eeaff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.tf8-task-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #304b68;
+  font-size: 12px;
+  color: #b7c9df;
+}
+
+.tf8-task-details strong {
+  color: #ffffff;
+}
+
+.tf8-task-id {
+  margin-top: 12px;
+  color: #8da9c4;
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 </style>
