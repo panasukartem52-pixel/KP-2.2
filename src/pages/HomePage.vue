@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 
@@ -66,6 +66,13 @@ function handleTaskSelect(payload) {
         </p>
       </section>
 
+              <f7-button
+          href="/server-data/"
+          fill
+          style="margin-top: 16px;"
+        >
+          Серверні дані (Cloudflare D1)
+        </f7-button>
       <section class="tf3-stat-grid">
         <div class="tf3-stat">
           <span class="tf3-stat-label">
