@@ -1,12 +1,10 @@
-
-import { defineConfig } from 'vite';
+﻿import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   plugins: [
     vue(),
-
     VitePWA({
       registerType: 'autoUpdate',
 
@@ -20,7 +18,6 @@ export default defineConfig({
         background_color: '#f5f7fb',
         theme_color: '#2563eb',
         lang: 'uk',
-
         icons: [
           {
             src: '/icons/icon-192.png',
@@ -39,6 +36,7 @@ export default defineConfig({
 
       workbox: {
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/],
         globPatterns: [
           '**/*.{html,js,css,png,svg,ico,woff2}',
         ],
@@ -48,7 +46,10 @@ export default defineConfig({
   ],
 
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 5173,
+    proxy: {
+      '/api': 'http://127.0.0.1:8787',
+    },
   },
 });
